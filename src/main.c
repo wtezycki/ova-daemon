@@ -5,8 +5,6 @@
 #include <signal.h>
 #include <string.h>
 
-/* Signals that end the daemon. They are blocked and received with
- * sigwaitinfo(), so shutdown runs as normal code, not in a handler. */
 static void block_exit_signals(sigset_t *sigs)
 {
     sigemptyset(sigs);
@@ -14,7 +12,6 @@ static void block_exit_signals(sigset_t *sigs)
     sigaddset(sigs, SIGTERM);  /* kill, systemctl stop */
     sigaddset(sigs, SIGHUP);   /* terminal closed */
     sigaddset(sigs, SIGQUIT);  /* Ctrl+\ */
-    /* Blocked before any thread starts, so every thread inherits it. */
     sigprocmask(SIG_BLOCK, sigs, NULL);
 }
 

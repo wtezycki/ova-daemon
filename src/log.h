@@ -1,5 +1,3 @@
-/* Logging to stderr. Under systemd stderr goes to the journal.
- * Not real-time safe: never call it from the audio callback. */
 #ifndef OVA_LOG_H
 #define OVA_LOG_H
 
