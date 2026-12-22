@@ -2,13 +2,13 @@
 
 Demon dla Linuxa, który na żywo przechwytuje dźwięk z mikrofonu i z wyjścia audio jako dwa osobne strumienie i bez utraty próbek przekazuje je do lokalnego rozpoznawania mowy (O.V.A). Korzysta z szeregowania czasu rzeczywistego, blokady pamięci, pamięci współdzielonej i odcięcia od sieci.
 
-**Stan:** etap 1, czyli środowisko i uruchomienie gotowych przykładów.
+**Stan:** szkielet demona i bufor pierścieniowy. Demon jeszcze nie nagrywa.
 
 ## Start
 
 ```bash
 scripts/check-env.sh   # co jest, a czego brakuje
-make                   # buduje przykłady do build/
+make                   # buduje demona i przykłady do build/
 ```
 
 Instalacja i konfiguracja: [docs/setup.md](docs/setup.md).
