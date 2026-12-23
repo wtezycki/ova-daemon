@@ -1,5 +1,6 @@
 /* ova-daemon: capture microphone and output monitor into shared memory. */
 #include "log.h"
+#include "shm.h"
 
 #include <errno.h>
 #include <signal.h>
@@ -36,8 +37,18 @@ int main(void)
     ova_log_init(0);
     block_exit_signals(&sigs);
 
+    struct ova_ring *mic = ova_shm_create(OVA_SHM_MIC);
+    struct ova_ring *monitor = ova_shm_create(OVA_SHM_MONITOR);
+    if (mic == NULL || monitor == NULL)
+        return 1;
+
     log_info("running");
-    if (wait_for_exit_signal(&sigs) < 0)
+    int result = wait_for_exit_signal(&sigs);
+
+    ova_shm_remove(OVA_SHM_MIC, mic);
+    ova_shm_remove(OVA_SHM_MONITOR, monitor);
+
+    if (result < 0)
         return 1;
     return 0;
 }
