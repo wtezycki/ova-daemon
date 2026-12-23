@@ -2,7 +2,7 @@
 
 Demon dla Linuxa, który na żywo przechwytuje dźwięk z mikrofonu i z wyjścia audio jako dwa osobne strumienie i bez utraty próbek przekazuje je do lokalnego rozpoznawania mowy (O.V.A). Korzysta z szeregowania czasu rzeczywistego, blokady pamięci, pamięci współdzielonej i odcięcia od sieci.
 
-**Stan:** demon tworzy dwa bufory pierścieniowe w pamięci współdzielonej. Jeszcze nie nagrywa.
+**Stan:** demon nagrywa mikrofon i dźwięk wyjściowy do dwóch buforów w pamięci współdzielonej.
 
 ## Start
 

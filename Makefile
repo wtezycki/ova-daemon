@@ -8,7 +8,7 @@ PW_BINS := $(addprefix build/,tutorial1 tutorial2 tutorial3 tutorial4 audio-capt
 MAN_BINS := $(addprefix build/,pshm_ucase_bounce pshm_ucase_send seccomp)
 
 DAEMON_CFLAGS = -std=gnu11 -Wextra -D_GNU_SOURCE
-DAEMON_SRCS := src/log.c src/ring.c src/shm.c
+DAEMON_SRCS := src/log.c src/ring.c src/shm.c src/capture.c
 
 all: daemon pipewire manpages
 daemon: build/ova-daemon
@@ -16,7 +16,7 @@ pipewire: $(PW_BINS)
 manpages: $(MAN_BINS)
 
 build/ova-daemon: src/main.c $(DAEMON_SRCS) $(wildcard src/*.h) | build
-	$(CC) $(CFLAGS) $(DAEMON_CFLAGS) src/main.c $(DAEMON_SRCS) -o $@
+	$(CC) $(CFLAGS) $(DAEMON_CFLAGS) $(PW_CFLAGS) src/main.c $(DAEMON_SRCS) -o $@ $(PW_LIBS)
 
 build/%: $(PW)/%.c | build
 	$(CC) $(CFLAGS) $(PW_CFLAGS) $< -o $@ $(PW_LIBS)

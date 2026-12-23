@@ -1,49 +1,43 @@
 /* ova-daemon: capture microphone and output monitor into shared memory. */
+#include "capture.h"
 #include "log.h"
 #include "shm.h"
 
-#include <errno.h>
 #include <signal.h>
 #include <string.h>
 
-static void block_exit_signals(sigset_t *sigs)
-{
-    sigemptyset(sigs);
-    sigaddset(sigs, SIGINT);   /* Ctrl+C */
-    sigaddset(sigs, SIGTERM);  /* kill, systemctl stop */
-    sigaddset(sigs, SIGHUP);   /* terminal closed */
-    sigaddset(sigs, SIGQUIT);  /* Ctrl+\ */
-    sigprocmask(SIG_BLOCK, sigs, NULL);
-}
+static struct pw_main_loop *loop;
 
-static int wait_for_exit_signal(const sigset_t *sigs)
+static void on_signal(void *data, int signal_number)
 {
-    siginfo_t si;
-
-    while (sigwaitinfo(sigs, &si) < 0) {
-        if (errno != EINTR) {
-            log_err("sigwaitinfo: %s", strerror(errno));
-            return -1;
-        }
-    }
-    log_info("received %s, shutting down", strsignal(si.si_signo));
-    return 0;
+    (void)data;
+    log_info("received %s, shutting down", strsignal(signal_number));
+    pw_main_loop_quit(loop);
 }
 
 int main(void)
 {
-    sigset_t sigs;
-
     ova_log_init(0);
-    block_exit_signals(&sigs);
+    pw_init(NULL, NULL);
+
+    loop = pw_main_loop_new(NULL);
+    if (loop == NULL) {
+        log_err("cannot create the PipeWire loop");
+        return 1;
+    }
+
+    struct pw_loop *signals = pw_main_loop_get_loop(loop);
+    pw_loop_add_signal(signals, SIGINT, on_signal, NULL);
+    pw_loop_add_signal(signals, SIGTERM, on_signal, NULL);
+    pw_loop_add_signal(signals, SIGHUP, on_signal, NULL);
+    pw_loop_add_signal(signals, SIGQUIT, on_signal, NULL);
 
     struct ova_ring *mic = ova_shm_create(OVA_SHM_MIC);
     struct ova_ring *monitor = ova_shm_create(OVA_SHM_MONITOR);
     if (mic == NULL || monitor == NULL)
         return 1;
 
-    log_info("running");
-    int result = wait_for_exit_signal(&sigs);
+    int result = capture_run(loop, mic, monitor);
 
     ova_shm_remove(OVA_SHM_MIC, mic);
     ova_shm_remove(OVA_SHM_MONITOR, monitor);
