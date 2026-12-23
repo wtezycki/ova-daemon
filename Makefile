@@ -8,7 +8,7 @@ PW_BINS := $(addprefix build/,tutorial1 tutorial2 tutorial3 tutorial4 audio-capt
 MAN_BINS := $(addprefix build/,pshm_ucase_bounce pshm_ucase_send seccomp)
 
 DAEMON_CFLAGS = -std=gnu11 -Wextra -D_GNU_SOURCE
-DAEMON_SRCS := src/log.c src/ring.c
+DAEMON_SRCS := src/log.c src/ring.c src/shm.c
 
 all: daemon pipewire manpages
 daemon: build/ova-daemon

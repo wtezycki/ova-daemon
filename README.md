@@ -2,7 +2,7 @@
 
 Demon dla Linuxa, który na żywo przechwytuje dźwięk z mikrofonu i z wyjścia audio jako dwa osobne strumienie i bez utraty próbek przekazuje je do lokalnego rozpoznawania mowy (O.V.A). Korzysta z szeregowania czasu rzeczywistego, blokady pamięci, pamięci współdzielonej i odcięcia od sieci.
 
-**Stan:** szkielet demona i bufor pierścieniowy. Demon jeszcze nie nagrywa.
+**Stan:** demon tworzy dwa bufory pierścieniowe w pamięci współdzielonej. Jeszcze nie nagrywa.
 
 ## Start
 
@@ -12,6 +12,14 @@ make                   # buduje demona i przykłady do build/
 ```
 
 Instalacja i konfiguracja: [docs/setup.md](docs/setup.md).
+
+## Uruchomienie demona
+
+```bash
+make daemon
+build/ova-daemon       # Ctrl+C kończy
+ls -l /dev/shm/ova-*   # w drugim terminalu: bufory mikrofonu i monitora
+```
 
 ## Uruchomienie przykładów
 

@@ -11,63 +11,73 @@ void ova_ring_init(struct ova_ring *ring, uint32_t capacity)
     ring->sample_rate = OVA_SAMPLE_RATE;
     ring->capacity = capacity;
     ring->state = OVA_RING_RUNNING;
-    ring->magic = OVA_RING_MAGIC; /* last: now the ring is ready to use */
+    ring->magic = OVA_RING_MAGIC;
 }
 
 void ova_ring_write(struct ova_ring *ring, const float *samples, size_t count)
 {
     uint64_t pos = ring->write_pos;
 
-    for (size_t i = 0; i < count; i++)
-        ring->samples[(pos + i) % ring->capacity] = samples[i];
+    ring->reserve_pos = pos + count;
 
-    /* Only now, when the samples are in place, tell the readers about them. */
+    for (size_t i = 0; i < count; i++) {
+        uint64_t slot = (pos + i) % ring->capacity;
+        ring->samples[slot] = samples[i];
+    }
+
     ring->write_pos = pos + count;
 }
 
 int ova_ring_reader_init(struct ova_ring_reader *reader,
                          const struct ova_ring *ring, size_t memory_size)
 {
-    uint64_t written;
-
     if (memory_size < sizeof(struct ova_ring))
         return -1;
-    if (ring->magic != OVA_RING_MAGIC || ring->version != OVA_RING_VERSION)
+    if (ring->magic != OVA_RING_MAGIC)
         return -1;
-    if (ring->capacity == 0 || memory_size < ova_ring_size(ring->capacity))
+    if (ring->version != OVA_RING_VERSION)
+        return -1;
+    if (ring->capacity == 0)
+        return -1;
+    if (memory_size < ova_ring_size(ring->capacity))
         return -1;
 
     reader->ring = ring;
+    reader->pos = 0;
     reader->lost = 0;
 
-    /* Start at the oldest sample that is still in the ring. */
-    written = ring->write_pos;
+    uint64_t written = ring->write_pos;
     if (written > ring->capacity)
         reader->pos = written - ring->capacity;
-    else
-        reader->pos = 0;
+
     return 0;
+}
+
+static int is_overwritten(const struct ova_ring *ring, uint64_t pos)
+{
+    return ring->reserve_pos > pos + ring->capacity;
 }
 
 size_t ova_ring_read(struct ova_ring_reader *reader, float *out, size_t max)
 {
     const struct ova_ring *ring = reader->ring;
-    uint64_t waiting = ring->write_pos - reader->pos;
+    size_t count = 0;
 
-    /* More samples than the ring can hold: the oldest are already gone. */
-    if (waiting > ring->capacity) {
-        uint64_t gone = waiting - ring->capacity;
-
-        reader->lost += gone;
-        reader->pos += gone;
-        waiting = ring->capacity;
+    while (is_overwritten(ring, reader->pos)) {
+        reader->pos++;
+        reader->lost++;
     }
 
-    if (waiting > max)
-        waiting = max;
-    for (size_t i = 0; i < waiting; i++)
-        out[i] = ring->samples[(reader->pos + i) % ring->capacity];
+    while (count < max && reader->pos < ring->write_pos) {
+        uint64_t slot = reader->pos % ring->capacity;
+        float sample = ring->samples[slot];
 
-    reader->pos += waiting;
-    return waiting;
+        if (is_overwritten(ring, reader->pos))
+            break;
+
+        out[count] = sample;
+        count++;
+        reader->pos++;
+    }
+    return count;
 }
