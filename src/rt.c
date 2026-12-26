@@ -7,7 +7,6 @@
 #include <string.h>
 #include <sys/mman.h>
 
-/* Below the PipeWire server (88), so that we never hold it back. */
 #define RT_PRIORITY 80
 
 void rt_lock_memory(void)

@@ -5,6 +5,7 @@
 #include <fcntl.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 struct ova_ring *ova_shm_create(const char *name)
@@ -37,6 +38,35 @@ struct ova_ring *ova_shm_create(const char *name)
 
     log_info("created %s", name);
     return ring;
+}
+
+const struct ova_ring *ova_shm_open(const char *name, size_t *size)
+{
+    int fd = shm_open(name, O_RDONLY, 0);
+    if (fd < 0) {
+        if (errno == ENOENT)
+            log_err("%s does not exist, is ova-daemon running?", name);
+        else
+            log_err("shm_open %s: %s", name, strerror(errno));
+        return NULL;
+    }
+
+    struct stat info;
+    if (fstat(fd, &info) < 0) {
+        log_err("fstat %s: %s", name, strerror(errno));
+        close(fd);
+        return NULL;
+    }
+
+    void *memory = mmap(NULL, info.st_size, PROT_READ, MAP_SHARED, fd, 0);
+    close(fd);
+    if (memory == MAP_FAILED) {
+        log_err("mmap %s: %s", name, strerror(errno));
+        return NULL;
+    }
+
+    *size = info.st_size;
+    return memory;
 }
 
 void ova_shm_remove(const char *name, struct ova_ring *ring)

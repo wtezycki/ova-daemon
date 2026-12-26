@@ -2,6 +2,7 @@
 #include "log.h"
 #include "ring.h"
 #include "rt.h"
+#include "seccomp.h"
 
 #include <spa/param/audio/format-utils.h>
 
@@ -128,6 +129,10 @@ int capture_run(struct pw_main_loop *loop, struct ova_ring *mic,
         log_err("cannot connect to PipeWire");
         return -1;
     }
+
+    /* Recording without the promised protection is worse than not recording. */
+    if (seccomp_block_network() < 0)
+        return -1;
 
     /* Only now: the data threads and their stacks already exist. */
     rt_lock_memory();
