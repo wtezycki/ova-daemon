@@ -21,6 +21,13 @@ build/ova-daemon       # Ctrl+C kończy
 ls -l /dev/shm/ova-*   # w drugim terminalu: bufory mikrofonu i monitora
 ```
 
+Priorytet `SCHED_FIFO` i blokada pamięci wymagają limitów z [docs/setup.md](docs/setup.md). Bez nich demon działa dalej i wypisuje ostrzeżenie. Sprawdzenie:
+
+```bash
+chrt -a -p $(pidof ova-daemon)                # dwa wątki danych: SCHED_FIFO, priorytet 80
+grep VmLck /proc/$(pidof ova-daemon)/status   # ile pamięci jest zablokowane
+```
+
 ## Uruchomienie przykładów
 
 ```bash

@@ -1,6 +1,7 @@
 #include "capture.h"
 #include "log.h"
 #include "ring.h"
+#include "rt.h"
 
 #include <spa/param/audio/format-utils.h>
 
@@ -11,8 +12,22 @@ static struct ova_ring *mic_ring;
 static struct ova_ring *monitor_ring;
 static int failed;
 
+/* Each stream has its own data thread, created by PipeWire. 0.3.48 has no call
+ * to reach it, so the thread raises its own priority on its first block. */
+static void prepare_data_thread(void)
+{
+    static _Thread_local int ready;
+    if (ready)
+        return;
+
+    ready = 1;
+    rt_raise_priority();
+}
+
 static void copy_samples(struct pw_stream *stream, struct ova_ring *ring)
 {
+    prepare_data_thread();
+
     struct pw_buffer *buffer = pw_stream_dequeue_buffer(stream);
     if (buffer == NULL)
         return;
@@ -113,6 +128,9 @@ int capture_run(struct pw_main_loop *loop, struct ova_ring *mic,
         log_err("cannot connect to PipeWire");
         return -1;
     }
+
+    /* Only now: the data threads and their stacks already exist. */
+    rt_lock_memory();
 
     log_info("recording");
     pw_main_loop_run(main_loop);
