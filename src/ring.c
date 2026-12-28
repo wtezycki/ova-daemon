@@ -11,7 +11,7 @@ void ova_ring_init(struct ova_ring *ring, uint32_t capacity)
     ring->sample_rate = OVA_SAMPLE_RATE;
     ring->capacity = capacity;
     ring->state = OVA_RING_RUNNING;
-    ring->magic = OVA_RING_MAGIC;
+    ring->magic = OVA_RING_MAGIC; /* last: the header is ready */
 }
 
 void ova_ring_write(struct ova_ring *ring, const float *samples, size_t count)

@@ -17,7 +17,7 @@ static void on_signal(void *data, int signal_number)
 
 int main(void)
 {
-    ova_log_init(0);
+    ova_log_init("ova-daemon", 0);
     pw_init(NULL, NULL);
 
     loop = pw_main_loop_new(NULL);

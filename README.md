@@ -1,8 +1,8 @@
 # ova-capture-daemon
 
-Demon dla Linuxa, który na żywo przechwytuje dźwięk z mikrofonu i z wyjścia audio jako dwa osobne strumienie i bez utraty próbek przekazuje je do lokalnego rozpoznawania mowy (O.V.A). Korzysta z szeregowania czasu rzeczywistego, blokady pamięci, pamięci współdzielonej i odcięcia od sieci.
+Demon dla Linuxa, który na żywo przechwytuje dźwięk z mikrofonu i z wyjścia audio jako dwa osobne strumienie i przekazuje je do lokalnego rozpoznawania mowy (O.V.A). Czytelnik, który nie nadąża, dostaje dokładną liczbę próbek utraconych w buforze. Korzysta z szeregowania czasu rzeczywistego, blokady pamięci, pamięci współdzielonej i odcięcia od sieci.
 
-**Stan:** demon nagrywa mikrofon i dźwięk wyjściowy do dwóch buforów w pamięci współdzielonej.
+**Stan:** demon nagrywa mikrofon i dźwięk wyjściowy do dwóch buforów w pamięci współdzielonej, a `ova-peek` pokazuje ich poziom i zapisuje je do WAV. Integracji z O.V.A jeszcze nie ma.
 
 ## Start
 
@@ -21,12 +21,30 @@ build/ova-daemon       # Ctrl+C kończy
 ls -l /dev/shm/ova-*   # w drugim terminalu: bufory mikrofonu i monitora
 ```
 
-Priorytet `SCHED_FIFO` i blokada pamięci wymagają limitów z [docs/setup.md](docs/setup.md). Bez nich demon działa dalej i wypisuje ostrzeżenie. Sprawdzenie:
+Priorytet `SCHED_FIFO` i blokada pamięci wymagają limitów z [docs/setup.md](docs/setup.md). Bez nich demon działa dalej i wypisuje ostrzeżenie. Przy limicie innym niż `unlimited` blokuje tylko pamięć zajętą przy starcie. Sprawdzenie:
 
 ```bash
-chrt -a -p $(pidof ova-daemon)                # dwa wątki danych: SCHED_FIFO, priorytet 80
+chrt -a -p $(pidof ova-daemon)                # dwa wątki danych: SCHED_FIFO|SCHED_RESET_ON_FORK, priorytet 80
 grep VmLck /proc/$(pidof ova-daemon)/status   # ile pamięci jest zablokowane
 ```
+
+Demon sam odcina się od sieci filtrem seccomp: może tworzyć tylko gniazda AF_UNIX, potrzebne do PipeWire. Przy starcie próbuje otworzyć gniazdo sieciowe i wypisuje wynik. Jeśli filtra nie da się założyć, demon nie nagrywa. Sprawdzenie:
+
+```bash
+grep Seccomp: /proc/$(pidof ova-daemon)/task/*/status   # 2 = filtr działa w danym wątku
+```
+
+## Podgląd i zapis: ova-peek
+
+Wymaga działającego demona, nie wymaga PipeWire do zbudowania.
+
+```bash
+make peek
+build/ova-peek               # poziom i liczba utraconych próbek, Ctrl+C kończy
+build/ova-peek -w spotkanie  # zapisuje też spotkanie-mic.wav i spotkanie-monitor.wav
+```
+
+W miejsce utraconych próbek i przerw w strumieniu dłuższych niż pół sekundy do WAV trafia cisza, żeby oba pliki się nie rozjechały. Pliki są aktualizowane co sekundę, więc nagła awaria nie niszczy nagrania. Po awarii i ponownym starcie demona `ova-peek` sam przechodzi na nowe bufory. Istniejących plików `ova-peek` nie nadpisuje.
 
 ## Uruchomienie przykładów
 

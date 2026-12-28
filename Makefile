@@ -8,15 +8,20 @@ PW_BINS := $(addprefix build/,tutorial1 tutorial2 tutorial3 tutorial4 audio-capt
 MAN_BINS := $(addprefix build/,pshm_ucase_bounce pshm_ucase_send seccomp)
 
 DAEMON_CFLAGS = -std=gnu11 -Wextra -D_GNU_SOURCE
-DAEMON_SRCS := src/log.c src/ring.c src/shm.c src/rt.c src/capture.c
+DAEMON_SRCS := src/log.c src/ring.c src/shm.c src/rt.c src/seccomp.c src/capture.c
+PEEK_SRCS := src/log.c src/ring.c src/shm.c src/wav.c
 
-all: daemon pipewire manpages
+all: daemon peek pipewire manpages
 daemon: build/ova-daemon
+peek: build/ova-peek
 pipewire: $(PW_BINS)
 manpages: $(MAN_BINS)
 
 build/ova-daemon: src/main.c $(DAEMON_SRCS) $(wildcard src/*.h) | build
 	$(CC) $(CFLAGS) $(DAEMON_CFLAGS) $(PW_CFLAGS) src/main.c $(DAEMON_SRCS) -o $@ $(PW_LIBS)
+
+build/ova-peek: src/peek.c $(PEEK_SRCS) $(wildcard src/*.h) | build
+	$(CC) $(CFLAGS) $(DAEMON_CFLAGS) src/peek.c $(PEEK_SRCS) -o $@ -lm
 
 build/%: $(PW)/%.c | build
 	$(CC) $(CFLAGS) $(PW_CFLAGS) $< -o $@ $(PW_LIBS)
@@ -30,4 +35,4 @@ build:
 clean:
 	rm -rf build
 
-.PHONY: all daemon pipewire manpages clean
+.PHONY: all daemon peek pipewire manpages clean

@@ -1,4 +1,4 @@
-void ova_log_init(int verbose);
+void ova_log_init(const char *program, int verbose);
 void ova_log(const char *level, const char *fmt, ...)
     __attribute__((format(printf, 2, 3)));
 
