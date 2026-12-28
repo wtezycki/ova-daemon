@@ -40,13 +40,13 @@ static void write_header(struct wav *wav)
 
 int wav_open(struct wav *wav, const char *path, uint32_t sample_rate)
 {
-    wav->file = fopen(path, "wbx");
+    wav->file = fopen(path, "wbx"); /* x: never overwrite a file */
     if (wav->file == NULL)
         return -1;
 
     wav->sample_rate = sample_rate;
     wav->samples = 0;
-    write_header(wav);
+    write_header(wav); /* sizes are filled in by wav_save() */
     return 0;
 }
 
@@ -73,21 +73,24 @@ void wav_write_silence(struct wav *wav, uint64_t count)
         wav_write(wav, &silence, 1);
 }
 
-int wav_close(struct wav *wav)
+int wav_save(struct wav *wav)
 {
-    int failed = 0;
+    if (fflush(wav->file) != 0 || ferror(wav->file))
+        return -1;
 
     if (fseek(wav->file, 0, SEEK_SET) < 0)
-        failed = 1;
-    else
-        write_header(wav);
-
-    if (ferror(wav->file))
-        failed = 1;
-    if (fclose(wav->file) != 0)
-        failed = 1;
-
-    if (failed)
+        return -1;
+    write_header(wav);
+    if (fseek(wav->file, 0, SEEK_END) < 0 || ferror(wav->file))
         return -1;
     return 0;
+}
+
+int wav_close(struct wav *wav)
+{
+    int result = wav_save(wav);
+
+    if (fclose(wav->file) != 0)
+        result = -1;
+    return result;
 }

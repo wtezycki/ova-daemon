@@ -21,10 +21,10 @@ build/ova-daemon       # Ctrl+C kończy
 ls -l /dev/shm/ova-*   # w drugim terminalu: bufory mikrofonu i monitora
 ```
 
-Priorytet `SCHED_FIFO` i blokada pamięci wymagają limitów z [docs/setup.md](docs/setup.md). Bez nich demon działa dalej i wypisuje ostrzeżenie. Sprawdzenie:
+Priorytet `SCHED_FIFO` i blokada pamięci wymagają limitów z [docs/setup.md](docs/setup.md). Bez nich demon działa dalej i wypisuje ostrzeżenie. Przy limicie innym niż `unlimited` blokuje tylko pamięć zajętą przy starcie. Sprawdzenie:
 
 ```bash
-chrt -a -p $(pidof ova-daemon)                # dwa wątki danych: SCHED_FIFO, priorytet 80
+chrt -a -p $(pidof ova-daemon)                # dwa wątki danych: SCHED_FIFO|SCHED_RESET_ON_FORK, priorytet 80
 grep VmLck /proc/$(pidof ova-daemon)/status   # ile pamięci jest zablokowane
 ```
 
@@ -44,7 +44,7 @@ build/ova-peek               # poziom i liczba utraconych próbek, Ctrl+C kończ
 build/ova-peek -w spotkanie  # zapisuje też spotkanie-mic.wav i spotkanie-monitor.wav
 ```
 
-W miejsce utraconych próbek do WAV trafia cisza, żeby oba pliki się nie rozjechały. Istniejących plików `ova-peek` nie nadpisuje.
+W miejsce utraconych próbek i przerw w strumieniu dłuższych niż pół sekundy do WAV trafia cisza, żeby oba pliki się nie rozjechały. Pliki są aktualizowane co sekundę, więc nagła awaria nie niszczy nagrania. Po awarii i ponownym starcie demona `ova-peek` sam przechodzi na nowe bufory. Istniejących plików `ova-peek` nie nadpisuje.
 
 ## Uruchomienie przykładów
 

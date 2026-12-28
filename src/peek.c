@@ -3,9 +3,11 @@
 #include "wav.h"
 
 #include <errno.h>
+#include <fcntl.h>
 #include <math.h>
 #include <signal.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
@@ -14,11 +16,16 @@
 #define SCREEN_NS     100000000ull
 #define PLAIN_NS      1000000000ull
 #define NO_DATA_NS    1000000000ull
-#define LEVEL_FLOOR   -60
+#define CHECK_NS      1000000000ull
+#define GAP_NS        500000000ull
+#define LEVEL_FLOOR   -60 /* dB */
 #define BAR_WIDTH     30
 
 struct channel {
     const char *name;
+    const char *ring_name;
+    size_t ring_size;
+    ino_t ring_inode;
     struct ova_ring_reader reader;
     float peak;
     uint64_t last_data_ns;
@@ -27,10 +34,9 @@ struct channel {
 };
 
 static struct channel channels[] = {
-    { .name = "mic" },
-    { .name = "monitor" },
+    { .name = "mic", .ring_name = OVA_SHM_MIC },
+    { .name = "monitor", .ring_name = OVA_SHM_MONITOR },
 };
-static const char *const ring_names[] = { OVA_SHM_MIC, OVA_SHM_MONITOR };
 
 #define CHANNELS 2
 
@@ -49,18 +55,36 @@ static uint64_t now_ns(void)
     return now.tv_sec * 1000000000ull + now.tv_nsec;
 }
 
-static int open_channel(struct channel *channel, const char *ring_name)
+/* A restarted daemon creates a new ring under the same name. */
+static ino_t find_inode(const char *ring_name)
 {
-    size_t size;
-    const struct ova_ring *ring = ova_shm_open(ring_name, &size);
+    struct stat info;
+    ino_t inode = 0;
+
+    int fd = shm_open(ring_name, O_RDONLY, 0);
+    if (fd < 0)
+        return 0;
+    if (fstat(fd, &info) == 0)
+        inode = info.st_ino;
+    close(fd);
+    return inode;
+}
+
+static int open_channel(struct channel *channel)
+{
+    channel->ring_inode = find_inode(channel->ring_name);
+
+    const struct ova_ring *ring = ova_shm_open(channel->ring_name,
+                                               &channel->ring_size);
     if (ring == NULL)
         return -1;
 
-    if (ova_ring_reader_init(&channel->reader, ring, size) < 0) {
-        log_err("%s is not a ring this program can read", ring_name);
+    if (ova_ring_reader_init(&channel->reader, ring, channel->ring_size) < 0) {
+        log_err("%s is not a ring this program can read", channel->ring_name);
         return -1;
     }
 
+    /* Skip the old samples, start from now. */
     channel->reader.pos = ring->write_pos;
     channel->last_data_ns = now_ns();
     return 0;
@@ -79,15 +103,62 @@ static int open_wav(struct channel *channel, const char *prefix)
     return 0;
 }
 
+/* Switches to the new ring when the daemon crashed and was started again. */
+static void follow_restart(struct channel *channel)
+{
+    ino_t inode = find_inode(channel->ring_name);
+    if (inode == 0 || inode == channel->ring_inode)
+        return;
+
+    size_t size;
+    const struct ova_ring *ring = ova_shm_open(channel->ring_name, &size);
+    if (ring == NULL)
+        return;
+
+    struct ova_ring_reader reader;
+    if (ova_ring_reader_init(&reader, ring, size) < 0) {
+        munmap((void *)ring, size); /* not ready yet, try again later */
+        return;
+    }
+
+    munmap((void *)channel->reader.ring, channel->ring_size);
+    reader.lost += channel->reader.lost;
+    channel->reader = reader;
+    channel->ring_size = size;
+    channel->ring_inode = inode;
+    log_warn("the daemon was restarted, reading the new %s", channel->ring_name);
+}
+
+
+static void fill_gap(struct channel *channel)
+{
+    const struct ova_ring *ring = channel->reader.ring;
+    uint64_t waiting = ring->write_pos - channel->reader.pos;
+    if (waiting == 0)
+        return;
+
+    uint64_t elapsed_ns = now_ns() - channel->last_data_ns;
+    uint64_t waiting_ns = waiting * 1000000000ull / ring->sample_rate;
+
+    if (elapsed_ns > waiting_ns + GAP_NS) {
+        uint64_t gap_ns = elapsed_ns - waiting_ns;
+        wav_write_silence(&channel->wav,
+                          gap_ns / 1000 * ring->sample_rate / 1000000);
+    }
+}
+
 static void read_channel(struct channel *channel)
 {
     float samples[1600];
+
+    if (channel->wav.file != NULL)
+        fill_gap(channel);
 
     for (;;) {
         uint64_t lost_before = channel->reader.lost;
         size_t count = ova_ring_read(&channel->reader, samples, 1600);
 
-        # silence in place of lost samples keeps both files in step
+        /* Silence in place of lost samples keeps both files in step */
         if (channel->wav.file != NULL) {
             wav_write_silence(&channel->wav, channel->reader.lost - lost_before);
             wav_write(&channel->wav, samples, count);
@@ -146,14 +217,28 @@ static int daemon_stopped(void)
     return 1;
 }
 
+static int save_wavs(void)
+{
+    for (int i = 0; i < CHANNELS; i++) {
+        struct channel *channel = &channels[i];
+        if (channel->wav.file != NULL && wav_save(&channel->wav) < 0) {
+            log_err("%s: %s, recording stopped", channel->wav_path, strerror(errno));
+            return -1;
+        }
+    }
+    return 0;
+}
+
 static void run(void)
 {
     int terminal = isatty(STDOUT_FILENO);
     uint64_t interval = terminal ? SCREEN_NS : PLAIN_NS;
     uint64_t last_print = now_ns();
+    uint64_t last_check = now_ns();
     int done = 0;
 
     while (!done) {
+        /* Check before reading, so the last samples are not missed */
         int stopped = daemon_stopped();
         done = interrupted || stopped;
 
@@ -163,6 +248,14 @@ static void run(void)
         if (done || now_ns() - last_print >= interval) {
             print_channels(terminal);
             last_print = now_ns();
+        }
+
+        if (!done && now_ns() - last_check >= CHECK_NS) {
+            for (int i = 0; i < CHANNELS; i++)
+                follow_restart(&channels[i]);
+            if (save_wavs() < 0)
+                done = 1;
+            last_check = now_ns();
         }
 
         if (stopped)
@@ -208,9 +301,10 @@ int main(int argc, char **argv)
     sigaction(SIGINT, &action, NULL);
     sigaction(SIGTERM, &action, NULL);
     sigaction(SIGHUP, &action, NULL);
+    sigaction(SIGPIPE, &action, NULL);
 
     for (int i = 0; i < CHANNELS; i++) {
-        if (open_channel(&channels[i], ring_names[i]) < 0)
+        if (open_channel(&channels[i]) < 0)
             return 1;
     }
 

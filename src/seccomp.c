@@ -64,7 +64,6 @@ int seccomp_block_network(void)
         .filter = filter,
     };
 
-    /* Without this only root may install a filter. */
     if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) < 0) {
         log_err("PR_SET_NO_NEW_PRIVS: %s", strerror(errno));
         return -1;

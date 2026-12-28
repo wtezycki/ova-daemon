@@ -14,4 +14,7 @@ void wav_write(struct wav *wav, const float *samples, size_t count);
 
 void wav_write_silence(struct wav *wav, uint64_t count);
 
+/* Saves what was written so far, so that a crash does not lose it. */
+int wav_save(struct wav *wav);
+
 int wav_close(struct wav *wav);

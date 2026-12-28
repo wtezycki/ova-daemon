@@ -2,7 +2,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define OVA_RING_MAGIC    0x5241564fu
+#define OVA_RING_MAGIC    0x5241564fu /* "OVAR" */
 #define OVA_RING_VERSION  1
 #define OVA_SAMPLE_RATE   16000
 #define OVA_RING_CAPACITY (30 * OVA_SAMPLE_RATE)

@@ -13,8 +13,7 @@ static struct ova_ring *mic_ring;
 static struct ova_ring *monitor_ring;
 static int failed;
 
-/* Each stream has its own data thread, created by PipeWire. 0.3.48 has no call
- * to reach it, so the thread raises its own priority on its first block. */
+/* PipeWire creates the data threads, so each one raises its own priority. */
 static void prepare_data_thread(void)
 {
     static _Thread_local int ready;
@@ -130,11 +129,11 @@ int capture_run(struct pw_main_loop *loop, struct ova_ring *mic,
         return -1;
     }
 
-    /* Recording without the promised protection is worse than not recording. */
+    /* Without the filter we do not record at all. */
     if (seccomp_block_network() < 0)
         return -1;
 
-    /* Only now: the data threads and their stacks already exist. */
+    /* After connecting, so the data thread stacks are locked too. */
     rt_lock_memory();
 
     log_info("recording");
