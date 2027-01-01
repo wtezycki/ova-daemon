@@ -83,7 +83,6 @@ static struct pw_stream *create_stream(const char *name, const char *from_output
     struct pw_properties *properties = pw_properties_new(
         PW_KEY_MEDIA_TYPE, "Audio",
         PW_KEY_MEDIA_CATEGORY, "Capture",
-        PW_KEY_MEDIA_ROLE, "Communication",
         PW_KEY_STREAM_CAPTURE_SINK, from_output,
         NULL);
 

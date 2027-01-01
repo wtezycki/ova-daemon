@@ -1,6 +1,6 @@
 # Source
 
-Unmodified copies from PipeWire 1.0.5 (the version installed on the dev machine):
+Unmodified copies from PipeWire 1.0.5 (the version in Ubuntu 24.04):
 
 | File | Upstream path |
 |---|---|
