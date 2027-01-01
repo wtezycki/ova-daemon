@@ -51,7 +51,7 @@ W miejsce utraconych próbek i przerw w strumieniu dłuższych niż pół sekund
 ```bash
 build/tutorial1                        # wersje bibliotek PipeWire
 build/tutorial2                        # lista obiektów w grafie PipeWire
-build/tutorial4                        # odtwarza ton 440 Hz
+build/tutorial4                        # odtwarza ton 440 Hz (wymaga PipeWire 0.3.49, nie działa w Ubuntu 22.04)
 build/audio-capture                    # nagrywa mikrofon, wypisuje poziom
 PIPEWIRE_PROPS='{ stream.capture.sink = true }' build/audio-capture   # to samo dla dźwięku z wyjścia (monitor)
 
