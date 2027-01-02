@@ -1,4 +1,5 @@
 #include "shm.h"
+#include "futex.h"
 #include "log.h"
 
 #include <errno.h>
@@ -72,6 +73,7 @@ const struct ova_ring *ova_shm_open(const char *name, size_t *size)
 void ova_shm_remove(const char *name, struct ova_ring *ring)
 {
     ring->state = OVA_RING_STOPPED;
+    ova_futex_wake(&ring->futex_word);
     shm_unlink(name);
     log_info("removed %s", name);
 }

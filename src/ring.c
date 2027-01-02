@@ -1,4 +1,5 @@
 #include "ring.h"
+#include "futex.h"
 
 size_t ova_ring_size(uint32_t capacity)
 {
@@ -26,6 +27,7 @@ void ova_ring_write(struct ova_ring *ring, const float *samples, size_t count)
     }
 
     ring->write_pos = pos + count;
+    ova_futex_wake(&ring->futex_word);
 }
 
 int ova_ring_reader_init(struct ova_ring_reader *reader,

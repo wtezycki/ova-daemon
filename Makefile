@@ -11,8 +11,8 @@ endif
 MAN_BINS := $(addprefix build/,pshm_ucase_bounce pshm_ucase_send seccomp)
 
 DAEMON_CFLAGS = -std=gnu11 -Wextra -D_GNU_SOURCE
-DAEMON_SRCS := src/log.c src/ring.c src/shm.c src/rt.c src/seccomp.c src/capture.c
-PEEK_SRCS := src/log.c src/ring.c src/shm.c src/wav.c
+DAEMON_SRCS := src/log.c src/futex.c src/ring.c src/shm.c src/rt.c src/seccomp.c src/capture.c
+PEEK_SRCS := src/log.c src/futex.c src/ring.c src/shm.c src/wav.c
 
 all: daemon peek pipewire manpages
 daemon: build/ova-daemon
@@ -35,7 +35,19 @@ build/%: $(MAN)/%.c | build
 build:
 	mkdir -p build
 
+install: daemon peek
+	install -D build/ova-daemon $(HOME)/.local/bin/ova-daemon
+	install -D build/ova-peek $(HOME)/.local/bin/ova-peek
+	install -D -m 644 systemd/ova-daemon.service $(HOME)/.config/systemd/user/ova-daemon.service
+	systemctl --user daemon-reload
+
+uninstall:
+	-systemctl --user disable --now ova-daemon
+	rm -f $(HOME)/.local/bin/ova-daemon $(HOME)/.local/bin/ova-peek
+	rm -f $(HOME)/.config/systemd/user/ova-daemon.service
+	systemctl --user daemon-reload
+
 clean:
 	rm -rf build
 
-.PHONY: all daemon peek pipewire manpages clean
+.PHONY: all daemon peek pipewire manpages install uninstall clean

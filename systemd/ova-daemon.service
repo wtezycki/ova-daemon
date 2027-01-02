@@ -1,0 +1,14 @@
+[Unit]
+Description=Microphone and system audio capture for O.V.A
+Wants=pipewire.service
+After=pipewire.service pipewire-session-manager.service
+
+[Service]
+ExecStart=%h/.local/bin/ova-daemon
+Restart=on-failure
+RestartSec=3
+LimitRTPRIO=95
+LimitMEMLOCK=infinity
+
+[Install]
+WantedBy=default.target

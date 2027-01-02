@@ -1,3 +1,4 @@
+#include "futex.h"
 #include "log.h"
 #include "shm.h"
 #include "wav.h"
@@ -12,7 +13,6 @@
 #include <time.h>
 #include <unistd.h>
 
-#define POLL_US       10000
 #define SCREEN_NS     100000000ull
 #define PLAIN_NS      1000000000ull
 #define NO_DATA_NS    1000000000ull
@@ -229,6 +229,18 @@ static int save_wavs(void)
     return 0;
 }
 
+static uint32_t mic_counter(void)
+{
+    const struct ova_ring *mic = channels[0].reader.ring;
+    return mic->futex_word;
+}
+
+static void wait_for_samples(uint32_t old_value)
+{
+    const struct ova_ring *mic = channels[0].reader.ring;
+    ova_futex_wait(&mic->futex_word, old_value);
+}
+
 static void run(void)
 {
     int terminal = isatty(STDOUT_FILENO);
@@ -238,6 +250,8 @@ static void run(void)
     int done = 0;
 
     while (!done) {
+        uint32_t old_value = mic_counter();
+
         /* Check before reading, so the last samples are not missed */
         int stopped = daemon_stopped();
         done = interrupted || stopped;
@@ -261,7 +275,7 @@ static void run(void)
         if (stopped)
             log_info("the daemon has stopped");
         if (!done)
-            usleep(POLL_US);
+            wait_for_samples(old_value);
     }
 }
 
