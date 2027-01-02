@@ -2,7 +2,7 @@
 
 Demon dla Linuxa, który na żywo przechwytuje dźwięk z mikrofonu i z wyjścia audio jako dwa osobne strumienie i przekazuje je do lokalnego rozpoznawania mowy (O.V.A). Czytelnik, który nie nadąża, dostaje dokładną liczbę próbek utraconych w buforze. Korzysta z szeregowania czasu rzeczywistego, blokady pamięci, pamięci współdzielonej i odcięcia od sieci.
 
-**Stan:** demon nagrywa mikrofon i dźwięk wyjściowy do dwóch buforów w pamięci współdzielonej, a `ova-peek` pokazuje ich poziom i zapisuje je do WAV. Integracji z O.V.A jeszcze nie ma.
+**Stan:** demon nagrywa mikrofon i dźwięk wyjściowy do dwóch buforów w pamięci współdzielonej, a `ova-peek` pokazuje ich poziom i zapisuje je do WAV. O.V.A czyta te same bufory i zamienia dźwięk na tekst na żywo (`ova record --live`).
 
 ## Start
 
@@ -34,6 +34,21 @@ Demon sam odcina się od sieci filtrem seccomp: może tworzyć tylko gniazda AF_
 grep Seccomp: /proc/$(pidof ova-daemon)/task/*/status   # 2 = filtr działa w danym wątku
 ```
 
+## Usługa systemd
+
+```bash
+make install                          # kopiuje programy do ~/.local/bin i usługę do ~/.config/systemd/user
+systemctl --user start ova-daemon     # uruchamia demona w tle
+systemctl --user status ova-daemon
+journalctl --user -u ova-daemon -f    # logi na żywo
+systemctl --user stop ova-daemon
+make uninstall                        # zatrzymuje demona i usuwa wszystko
+```
+
+Po awarii systemd uruchamia demona ponownie po 3 sekundach. `systemctl --user enable ova-daemon` włącza go przy każdym logowaniu. Wtedy cały czas trzyma w pamięci ostatnie 30 sekund dźwięku.
+
+Nie uruchamiaj jednocześnie usługi i `build/ova-daemon`: drugi demon zabiera pierwszemu bufory.
+
 ## Podgląd i zapis: ova-peek
 
 Wymaga działającego demona, nie wymaga PipeWire do zbudowania.
@@ -43,6 +58,8 @@ make peek
 build/ova-peek               # poziom i liczba utraconych próbek, Ctrl+C kończy
 build/ova-peek -w spotkanie  # zapisuje też spotkanie-mic.wav i spotkanie-monitor.wav
 ```
+
+`ova-peek` nie sprawdza bufora w pętli. Śpi na futeksie, a demon budzi go po każdym zapisie.
 
 W miejsce utraconych próbek i przerw w strumieniu dłuższych niż pół sekundy do WAV trafia cisza, żeby oba pliki się nie rozjechały. Pliki są aktualizowane co sekundę, więc nagła awaria nie niszczy nagrania. Po awarii i ponownym starcie demona `ova-peek` sam przechodzi na nowe bufory. Istniejących plików `ova-peek` nie nadpisuje.
 
